@@ -64,15 +64,17 @@
   }
 
   /* ── free report request forms (home, /shield/, /aeo/) ──────────── */
-  var NAMES = { exposure: 'Impersonation Exposure Report', aeo: 'AEO audit' };
+  var NAMES = { exposure: 'Impersonation Exposure Report', aeo: 'AEO audit', both: 'AEO audit and Impersonation Exposure Report' };
   var BLURBS = {
-    exposure: 'Lookalike websites registered in your name, new sites using it, how clients can verify you, and four free fixes.',
-    aeo: 'A 0–100 score for how well AI assistants can find and quote your site, with ready-to-paste fixes.'
+    exposure: 'Public lookalike website checks and gaps in your official contact information.',
+    aeo: 'One page checked for AI search readiness, with repairs in priority order.',
+    both: 'An AEO Audit and an Impersonation Exposure Report for the same firm.'
   };
   $$('[data-report-form]').forEach(function (form) {
     var blurb = $('[data-blurb]', form);
     var msg = $('.form-msg', form);
     var button = $('button[type=submit]', form);
+    var initialLabel = button.textContent;
     var kindOf = function () {
       var r = $('input[name=report]:checked', form) || $('input[name=report][type=hidden]', form);
       return (r && r.value) || 'exposure';
@@ -88,7 +90,7 @@
       var kind = kindOf();
       if (!site) { showMsg(msg, 'err', 'Please enter your firm’s website.'); form.website.focus(); return; }
       if (!EMAIL_RE.test(email)) { showMsg(msg, 'err', 'Please enter your email so the report can reach you.'); form.email.focus(); return; }
-      if (CONFIG.toolsLive) {
+      if (CONFIG.toolsLive && kind !== 'both') {
         window.location.href = kind === 'aeo'
           ? CONFIG.aeo + '/?url=' + encodeURIComponent(site)
           : CONFIG.reports + '/exposure?src=site&site=' + encodeURIComponent(site) + (firm ? '&firm=' + encodeURIComponent(firm) : '');
@@ -109,11 +111,11 @@
         Page: location.pathname
       }).then(function (ok) {
         button.disabled = false;
-        button.textContent = 'Request my free report';
+        button.textContent = initialLabel;
         if (ok) {
           form.reset();
           sync();
-          showMsg(msg, 'ok', 'Got it. I’ll run your ' + NAMES[kind] + ' and email it to ' + email + ', usually within one business day. A confirmation email is on its way.');
+          showMsg(msg, 'ok', 'Got it. I’ll run your ' + NAMES[kind] + ' and email it to ' + email + ', usually within one business day.');
         } else {
           showMsg(msg, 'err', 'That didn’t go through. Please email your website to', true);
         }
@@ -186,31 +188,63 @@
     t.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); select((i + 1) % tabs.length, true); }
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); select((i - 1 + tabs.length) % tabs.length, true); }
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); select(e.key === 'Home' ? 0 : tabs.length - 1, true); }
     });
   });
 
   /* ── "Is this really you?" demo ─────────────────────────────────── */
   var vf = $('#verify-form');
-  if (vf) {
-    var RESULTS = {
-      official: ['v-official', 'Sí, es un canal oficial', 'Este número está en la lista oficial. Si alguien le llama pidiendo dinero, cuelgue y llame usted mismo a este número.'],
-      scam: ['v-bad', 'Alerta: esto NO es Ramírez & Cruz', 'Este contacto fue reportado como una estafa. No envíe dinero, documentos ni datos personales.'],
-      lookalike: ['v-bad', 'Cuidado: esto imita a la firma', 'Se parece al sitio oficial pero cambia una “l” por un “1”. Es una señal típica de estafa.'],
-      unknown: ['v-unknown', 'Esto no está en la lista oficial', 'La firma no reconoce este contacto. Solo se comunica por sus canales oficiales. No envíe dinero ni documentos.']
+  var verifyDemo = $('#verify-demo');
+  if (vf && verifyDemo) {
+    var verifyCopy = {
+      en: {
+        caption: 'Demo · fictional firm “Ramírez & Cruz”', title: 'Is this really Ramírez & Cruz?',
+        label: 'Number, link or profile', placeholder: 'Paste a number or link', submit: 'Verify', try: 'Try:', language: 'Demo language',
+        results: {
+          official: ['Official contact', 'This number is on the demo firm’s approved list. If a caller asks for money, hang up and dial the verified number yourself.'],
+          scam: ['Warning: This is not Ramírez & Cruz', 'This demo contact was reported as a scam. Do not send money, documents or personal details.'],
+          lookalike: ['Warning: This looks like the firm’s website', 'This demo address uses the number “1” in place of the letter “l”. Use the verified address.'],
+          unknown: ['This contact could not be verified', 'This contact is missing from the demo firm’s approved list. Check with the firm before sending money or documents.']
+        }
+      },
+      es: {
+        caption: 'Demostración · firma ficticia “Ramírez & Cruz”', title: '¿Es realmente Ramírez & Cruz?',
+        label: 'Número, enlace o perfil', placeholder: 'Pegue un número o enlace', submit: 'Verificar', try: 'Pruebe:', language: 'Idioma de la demostración',
+        results: {
+          official: ['Sí, es un canal oficial', 'Este número está en la lista aprobada. Si alguien le llama pidiendo dinero, cuelgue y marque usted mismo el número verificado.'],
+          scam: ['Alerta: esto no es Ramírez & Cruz', 'Este contacto de demostración fue reportado como una estafa. No envíe dinero, documentos ni datos personales.'],
+          lookalike: ['Cuidado: esto imita el sitio de la firma', 'Esta dirección de demostración usa el número “1” en lugar de la letra “l”. Use la dirección verificada.'],
+          unknown: ['No se pudo verificar este contacto', 'Este contacto no figura en la lista aprobada. Consulte con la firma antes de enviar dinero o documentos.']
+        }
+      }
     };
+    var verifyLang = 'en';
+    var verifyButtons = $$('[data-verify-lang]', verifyDemo);
     var vInput = $('#verify-input');
     var vOut = $('#verify-result');
     var check = function () {
-      var key = vInput.value.toLowerCase().replace(/[^a-z0-9.]/g, '');
-      if (!key) { vOut.hidden = true; return; }
-      var kind = /3055550142$/.test(key) ? 'official' : /7865550199$/.test(key) ? 'scam' : key.indexOf('ramirezcruz1aw') > -1 ? 'lookalike' : 'unknown';
-      var r = RESULTS[kind];
-      vOut.className = 'verdict ' + r[0];
-      vOut.innerHTML = '';
-      vOut.appendChild(el('b', null, r[1]));
-      vOut.appendChild(el('span', null, r[2]));
+      var value = vInput.value.trim().toLowerCase();
+      if (!value) { vOut.hidden = true; return; }
+      var phone = value.replace(/[\s()+.-]/g, '').replace(/^1(?=\d{10}$)/, '');
+      var address = value.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+      var kind = phone === '3055550142' ? 'official' : phone === '7865550199' ? 'scam' : address === 'ramirezcruz1aw.example' ? 'lookalike' : 'unknown';
+      var match = verifyCopy[verifyLang].results[kind];
+      vOut.className = 'verdict ' + (kind === 'official' ? 'v-official' : kind === 'unknown' ? 'v-unknown' : 'v-bad');
+      vOut.replaceChildren(el('b', null, match[0]), el('span', null, match[1]));
       vOut.hidden = false;
     };
+    verifyButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        verifyLang = button.dataset.verifyLang;
+        var copy = verifyCopy[verifyLang];
+        verifyDemo.lang = verifyLang;
+        button.parentElement.setAttribute('aria-label', copy.language);
+        verifyButtons.forEach(function (toggle) { toggle.setAttribute('aria-pressed', String(toggle === button)); });
+        ['caption', 'title', 'label', 'submit', 'try'].forEach(function (field) { $('#verify-' + field).textContent = copy[field]; });
+        vInput.placeholder = copy.placeholder;
+        check();
+      });
+    });
     vf.addEventListener('submit', function (e) { e.preventDefault(); check(); });
     $$('[data-sample]').forEach(function (b) {
       b.addEventListener('click', function () { vInput.value = b.dataset.sample; check(); });
@@ -264,9 +298,9 @@
       en: ['Ramírez & Cruz, good evening. I’m Sofia, an AI assistant. How can I help you?', '“I need help renewing my work permit.”'],
       pt: ['Ramírez & Cruz, boa noite. Sou a Sofia, uma assistente de inteligência artificial. Como posso ajudar?', '“Meu marido tem audiência na próxima semana.”'],
       fr: ['Ramírez & Cruz, bonsoir. Je suis Sofia, une assistante d’intelligence artificielle. Comment puis-je vous aider ?', '“J’ai besoin d’aide pour une demande d’asile.”'],
-      ar: ['مساء الخير، معك صوفيا، مساعدة ذكاء اصطناعي لمكتب Ramírez & Cruz. كيف يمكنني مساعدتك؟', '“I need an appointment about my green card.”']
+      ar: ['مساء الخير، معك صوفيا، مساعدة ذكاء اصطناعي لمكتب Ramírez & Cruz. كيف يمكنني مساعدتك؟', '“أريد حجز موعد بخصوص بطاقة الإقامة.”']
     };
-    var lang = 'es';
+    var lang = 'en';
     var greet = $('#greeting');
     var prompt = $('#try-prompt');
     var showLang = function () {
@@ -283,26 +317,9 @@
       });
     });
     showLang();
-    var start = $('#start-talking');
-    var loaded = false;
-    start.addEventListener('click', function () {
-      if (loaded) return;
-      loaded = true;
-      var w = document.createElement('elevenlabs-convai');
-      w.setAttribute('agent-id', CONFIG.agentId);
-      w.setAttribute('dynamic-variables', JSON.stringify({ firm_name: CONFIG.demoFirm, firm_city: 'Miami', firm_languages: 'English, Spanish, Portuguese, French and Arabic' }));
-      document.body.appendChild(w);
-      var s = document.createElement('script');
-      s.src = 'https://unpkg.com/@elevenlabs/convai-widget-embed';
-      s.async = true;
-      document.body.appendChild(s);
-      $('#try-status').classList.add('live');
-      $('#try-status-text').textContent = 'Opening the call panel at the bottom right…';
-      start.textContent = 'Use the call panel at the bottom right';
-    });
+
   }
 
-  /* ── other forms: test run (/line), Learn waitlist ──────────────── */
   $$('form[data-inquiry]').forEach(function (form) {
     var msg = $('.form-msg', form) || $('.form-status', form);
     var button = $('button[type=submit]', form);
