@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/assets/css/site.css">
-<script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/site.js?v=sofia-call" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -87,15 +87,16 @@
           <button type="button" data-lang="ar" aria-pressed="false" lang="ar">العربية</button>
         </div>
         <div class="try-box">
-          <div class="try-status" id="try-status"><i aria-hidden="true"></i><span id="try-status-text">Choose a sample greeting</span></div>
+          <div class="try-status" id="try-status"><i aria-hidden="true"></i><span id="try-status-text" role="status">Ready to call</span></div>
           <div>
             <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-2)">Sofia · AI · greeting</span>
             <p class="greeting" id="greeting" lang="en">Ramírez &amp; Cruz, good evening. I’m Sofia, an AI assistant. How can I help you?</p>
           </div>
           <p style="font-size: 14px; color: var(--muted)">Try saying: <i id="try-prompt">“I need help renewing my work permit.”</i></p>
         </div>
-        <a class="btn btn-amber" id="start-talking" href="https://elevenlabs.io/app/talk-to?agent_id=agent_5301m7nkmr3te8y9ve9r1dmey9f4&amp;var_firm_name=Ram%C3%ADrez%20%26%20Cruz&amp;var_firm_city=Miami&amp;var_firm_languages=English%2C%20Spanish%2C%20Portuguese%2C%20French%20and%20Arabic" style="width:100%;margin-top:16px">Open Sofia’s voice demo</a>
-        <p class="muted" style="margin-top: 10px; font-size: 13px; text-align: center">Opens the ElevenLabs call page. Allow microphone access when you’re ready.</p>
+        <p id="demo-consent" class="muted" style="margin-top:14px;font-size:14px">By starting this demo, you agree that your conversation may be recorded, stored and shared with service providers. Use made-up details. <a href="/privacy/">Privacy policy</a></p>
+        <button type="button" class="btn btn-amber" id="start-talking" aria-describedby="demo-consent" style="width:100%;margin-top:12px" disabled>Agree and start call</button>
+        <noscript><p>Enable JavaScript to start the voice demo or <a href="#demo">watch the walkthrough</a>.</p></noscript>
       </div>
     </div>
   </section>

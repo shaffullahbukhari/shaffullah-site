@@ -320,6 +320,108 @@
 
   }
 
+  var callButton = $('#start-talking');
+  if (callButton) {
+    var callStatus = $('#try-status-text');
+    var voiceLibrary = null;
+    var activeCall = null;
+
+    function loadVoiceLibrary() {
+      if (window.ElevenLabsClient) return Promise.resolve(window.ElevenLabsClient);
+      if (!voiceLibrary) {
+        voiceLibrary = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = 'https://unpkg.com/@elevenlabs/client@1.40.1/dist/lib.iife.js';
+          script.integrity = 'sha384-f8o/Uh2bqBo7q9spRmZsNbDhmQz0831rx53lKH67hcJHlkTkAZTzGxfQ7qtmGvQD';
+          script.crossOrigin = 'anonymous';
+          script.onload = function () { resolve(window.ElevenLabsClient); };
+          script.onerror = function () {
+            script.remove();
+            voiceLibrary = null;
+            reject(new Error('load'));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return voiceLibrary;
+    }
+
+    function resetCall(call, message) {
+      if (activeCall !== call) return;
+      activeCall = null;
+      callStatus.textContent = message;
+      callButton.textContent = 'Agree and start call';
+      callButton.disabled = false;
+    }
+
+    async function endCall(call) {
+      call.canceled = true;
+      if (call.session) await call.session.endSession();
+    }
+
+    callButton.addEventListener('click', async function () {
+      if (activeCall) {
+        var ending = activeCall;
+        callButton.disabled = true;
+        callStatus.textContent = 'Ending the call…';
+        try { await endCall(ending); }
+        catch { callStatus.textContent = 'Please close this page to disconnect.'; callButton.disabled = false; return; }
+        resetCall(ending, 'Call ended.');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        callStatus.textContent = 'Open this page in a browser with microphone access to try Sofia.';
+        return;
+      }
+      var call = {session: null, canceled: false};
+      activeCall = call;
+      callButton.disabled = true;
+      callStatus.textContent = 'Connecting to Sofia. Allow microphone access if your browser asks.';
+      try {
+        var client = await loadVoiceLibrary();
+        if (call.canceled) return;
+        var session = await client.Conversation.startSession({
+          agentId: CONFIG.agentId,
+          connectionType: 'websocket',
+          dynamicVariables: {
+            firm_name: CONFIG.demoFirm, firm_city: 'Miami',
+            firm_languages: 'English, Spanish, Portuguese, French and Arabic'
+          },
+          onModeChange: function (event) {
+            if (activeCall === call && call.session && !call.canceled) {
+              callStatus.textContent = event.mode === 'speaking' ? 'Sofia is speaking.' : 'Sofia is listening.';
+            }
+          },
+          onError: function () {
+            call.failed = true;
+            if (activeCall === call) callStatus.textContent = 'There was a connection problem.';
+          },
+          onDisconnect: function (details) {
+            resetCall(call, call.failed || details?.reason === 'error' ? 'Connection lost. You can try again.' : 'Call ended.');
+          }
+        });
+        if (activeCall !== call || call.canceled) { await session.endSession(); return; }
+        call.session = session;
+        callStatus.textContent = 'Connected to Sofia.';
+        callButton.textContent = 'End call';
+        callButton.disabled = false;
+      } catch (error) {
+        var micDenied = /permission|notallowed|denied/i.test(String(error));
+        resetCall(call, micDenied ? 'Microphone access was blocked. Allow it in your browser, then try again.' :
+          'The call could not start. Check your microphone and connection, then try again.');
+      }
+    });
+    window.addEventListener('pagehide', function () {
+      if (activeCall) {
+        var leaving = activeCall;
+        endCall(leaving).catch(function () {});
+        resetCall(leaving, 'Call ended.');
+      }
+    });
+    callButton.disabled = false;
+    loadVoiceLibrary().catch(function () {}); // Prepare audio before the visitor's start gesture.
+  }
+
   $$('form[data-inquiry]').forEach(function (form) {
     var msg = $('.form-msg', form) || $('.form-status', form);
     var button = $('button[type=submit]', form);
