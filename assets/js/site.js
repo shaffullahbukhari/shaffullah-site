@@ -102,7 +102,6 @@
       button.textContent = 'Sending…';
       deliver({
         _subject: 'Free ' + NAMES[kind] + ' request: ' + site,
-        _autoresponse: 'Thanks for requesting a free ' + NAMES[kind] + ' for ' + site + '. I’ll run it and email the report to this address, usually within one business day. If you have questions, just reply. — Shaffullah Bukhari, shaffullah.com',
         Report: NAMES[kind],
         Website: site,
         'Firm name': firm || '—',
@@ -115,7 +114,8 @@
         if (ok) {
           form.reset();
           sync();
-          showMsg(msg, 'ok', 'Got it. I’ll run your ' + NAMES[kind] + ' and email it to ' + email + ', usually within one business day.');
+          var requested = kind === 'both' ? 'both reports' : 'your ' + NAMES[kind];
+          showMsg(msg, 'ok', 'Request received. I’ll prepare ' + requested + ' and email the results to ' + email + ', usually within one business day.');
         } else {
           showMsg(msg, 'err', 'That didn’t go through. Please email your website to', true);
         }
