@@ -323,6 +323,7 @@
   var callButton = $('#start-talking');
   if (callButton) {
     var callStatus = $('#try-status-text');
+    var callCard = callButton.closest('.voice-card, .try-card');
     var startLabel = callButton.textContent;
     var voiceLibrary = null;
     var activeCall = null;
@@ -350,6 +351,7 @@
     function resetCall(call, message) {
       if (activeCall !== call) return;
       activeCall = null;
+      delete callCard.dataset.voicePhase;
       callStatus.textContent = message;
       callButton.textContent = startLabel;
       callButton.disabled = false;
@@ -360,9 +362,15 @@
       if (call.session) await call.session.endSession();
     }
 
+    function showMode(mode) {
+      callCard.dataset.voicePhase = mode;
+      callStatus.textContent = mode === 'speaking' ? 'Sofia is speaking.' : 'Sofia is listening.';
+    }
+
     callButton.addEventListener('click', async function () {
       if (activeCall) {
         var ending = activeCall;
+        delete callCard.dataset.voicePhase;
         callButton.disabled = true;
         callStatus.textContent = 'Ending the call…';
         try { await endCall(ending); }
@@ -374,8 +382,9 @@
         callStatus.textContent = 'Open this page in a browser with microphone access to try Sofia.';
         return;
       }
-      var call = {session: null, canceled: false};
+      var call = {session: null, canceled: false, mode: 'listening'};
       activeCall = call;
+      callCard.dataset.voicePhase = 'connecting';
       callButton.disabled = true;
       callStatus.textContent = 'Connecting to Sofia. Allow microphone access if your browser asks.';
       try {
@@ -389,13 +398,17 @@
             firm_languages: 'English, Spanish, Portuguese, French and Arabic'
           },
           onModeChange: function (event) {
-            if (activeCall === call && call.session && !call.canceled) {
-              callStatus.textContent = event.mode === 'speaking' ? 'Sofia is speaking.' : 'Sofia is listening.';
+            if (activeCall === call && !call.canceled) {
+              call.mode = event.mode === 'speaking' ? 'speaking' : 'listening';
+              if (call.session) showMode(call.mode);
             }
           },
           onError: function () {
             call.failed = true;
-            if (activeCall === call) callStatus.textContent = 'There was a connection problem.';
+            if (activeCall === call) {
+              delete callCard.dataset.voicePhase;
+              callStatus.textContent = 'There was a connection problem.';
+            }
           },
           onDisconnect: function (details) {
             resetCall(call, call.failed || details?.reason === 'error' ? 'Connection lost. You can try again.' : 'Call ended.');
@@ -403,7 +416,7 @@
         });
         if (activeCall !== call || call.canceled) { await session.endSession(); return; }
         call.session = session;
-        callStatus.textContent = 'Connected to Sofia.';
+        if (!call.failed) showMode(call.mode);
         callButton.textContent = 'End call';
         callButton.disabled = false;
       } catch (error) {
