@@ -323,6 +323,7 @@
   var callButton = $('#start-talking');
   if (callButton) {
     var callStatus = $('#try-status-text');
+    var startLabel = callButton.textContent;
     var voiceLibrary = null;
     var activeCall = null;
 
@@ -350,7 +351,7 @@
       if (activeCall !== call) return;
       activeCall = null;
       callStatus.textContent = message;
-      callButton.textContent = 'Agree and start call';
+      callButton.textContent = startLabel;
       callButton.disabled = false;
     }
 
@@ -419,7 +420,9 @@
       }
     });
     callButton.disabled = false;
-    loadVoiceLibrary().catch(function () {}); // Prepare audio before the visitor's start gesture.
+    function prepareVoice() { loadVoiceLibrary().catch(function () {}); }
+    callButton.addEventListener('pointerdown', prepareVoice, {once:true});
+    callButton.addEventListener('focus', prepareVoice, {once:true});
   }
 
   $$('form[data-inquiry]').forEach(function (form) {
